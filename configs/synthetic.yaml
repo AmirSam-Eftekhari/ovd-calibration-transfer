@@ -1,0 +1,41 @@
+# Synthetic smoke test (MAIN design: isolated one-category contrasts).
+# Relative paths are resolved against THIS file's directory.
+seed: 20261203
+data:
+  ground_truth: ../data/synthetic/ground_truth.json
+  prompts: ../data/synthetic/prompts.json
+  detections: ../data/synthetic/detections.json
+  contrasts: ../data/synthetic/contrasts.json
+output_dir: ../results/synthetic
+
+experiment:
+  mode: contrasts                # contrasts (main) | prompt_sets (exploratory)
+  include_relations: [synonym]   # hyponym/hypernym/... only if explicitly justified and listed
+
+matching:
+  iou_threshold: 0.5
+  duplicate_policy: negative     # negative (COCO convention) | exclude
+  min_score: 0.0
+  max_dets_per_image_category: null   # null = no cap (recommended for calibration); e.g. 100 = COCO-style
+
+split:
+  calibration_fraction: 0.5      # image-level, shared by all prompt sets and contrasts
+
+calibration:
+  methods: [platt, isotonic]     # platt = primary, isotonic = secondary analysis
+  granularity: global            # with contrasts only the target category is used
+  min_positives: 20
+  min_negatives: 20
+  platt_target_smoothing: true
+  platt_min_slope: 0.001         # strictly positive slope -> order-preserving
+  on_insufficient: skip          # skip (recorded in skipped.json) | error
+  include_pooled_others: true    # only used in prompt_sets mode with >= 3 prompt sets
+
+evaluation:
+  n_bins: 15
+  prompts: null                  # prompt_sets mode only; null = all
+
+bootstrap:
+  n_replicates: 500
+  confidence_level: 0.95
+  resample_calibration: true

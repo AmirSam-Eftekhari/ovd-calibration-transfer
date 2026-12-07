@@ -1,0 +1,7 @@
+# OPTIONAL: only for `python -m ovd_calib infer` (OWLv2). NOT installed or tested in development.
+-r requirements.txt
+# transformers: the runtime guard (verify_padding_aware_postprocess) checks that
+# post-processing rescales padding-aware for target_sizes=(height, width) and aborts otherwise.
+torch>=2.2
+transformers>=4.40
+pillow>=10.0

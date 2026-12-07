@@ -1,0 +1,9 @@
+contrast_id,target_category_id,relation,prompt_id,split,n_detections,n_positive,n_negative,n_images
+car__automobile,3,synonym,base,calibration,198,71,127,200
+car__automobile,3,synonym,base,test,214,75,139,200
+car__automobile,3,synonym,alt_car,calibration,238,57,181,200
+car__automobile,3,synonym,alt_car,test,261,69,192,200
+bicycle__push_bike,4,synonym,base,calibration,185,68,117,200
+bicycle__push_bike,4,synonym,base,test,196,69,127,200
+bicycle__push_bike,4,synonym,alt_bicycle,calibration,205,65,140,200
+bicycle__push_bike,4,synonym,alt_bicycle,test,194,68,126,200
