@@ -172,7 +172,7 @@ class SQLiteDetectionStore:
 
         cursor = self.conn.execute(
             """
-            SELECT image_id, prompt_id, category_id,
+            SELECT seq - 1 AS det_id, image_id, prompt_id, category_id,
                    x, y, w, h, score, query_index
             FROM detections
             """
@@ -188,11 +188,12 @@ class SQLiteDetectionStore:
 
             for row in batch:
                 (
-                    image_id, prompt_id, category_id,
+                    det_id, image_id, prompt_id, category_id,
                     x, y, w, h, score, query_index,
                 ) = row
 
                 yield {
+                    "det_id": det_id,
                     "image_id": image_id,
                     "prompt_id": prompt_id,
                     "category_id": category_id,

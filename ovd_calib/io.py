@@ -444,6 +444,12 @@ def load_detections(
                 f"Could not read SQLite detections from {path}: {exc}"
             ) from exc
 
+    if prompt_ids is not None or category_ids is not None:
+        raise ValidationError(
+            "prompt_ids/category_ids filtering is currently supported only "
+            "for SQLite detection files."
+        )
+
     return parse_detections(load_json(path), gt, prompt_sets, source=str(path))
 
 
