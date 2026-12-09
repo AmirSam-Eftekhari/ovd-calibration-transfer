@@ -9,6 +9,8 @@ collected and reported in a single :class:`ValidationError` (first
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import hashlib
 import json
 import math
@@ -303,8 +305,8 @@ def parse_detections(
     dets = data.get("detections")
     if not isinstance(meta, Mapping):
         errs.add("missing or invalid 'meta' object")
-    if not isinstance(dets, list):
-        errs.add("missing or invalid 'detections' list")
+    if not isinstance(dets, Iterable) or isinstance(dets, (str, bytes, Mapping)):
+        errs.add("missing or invalid 'detections' iterable")
     errs.raise_if_any()
 
     gt_images = set(int(i) for i in gt.image_ids)
@@ -385,6 +387,30 @@ def parse_detections(
 def load_detections(
     path: str | Path, gt: GroundTruth, prompt_sets: Mapping[str, PromptSet]
 ) -> Detections:
+    path = Path(path)
+
+    if path.suffix.lower() == ".sqlite":
+        if not path.is_file():
+            raise ValidationError(f"File not found: {path}")
+
+        from .sqlite_store import SQLiteDetectionStore
+
+        try:
+            with SQLiteDetectionStore(path) as store:
+                data = {
+                    "meta": store.get_meta(),
+                    "detections": store.iter_detections(),
+                }
+                return parse_detections(
+                    data, gt, prompt_sets, source=str(path)
+                )
+        except ValidationError:
+            raise
+        except Exception as exc:
+            raise ValidationError(
+                f"Could not read SQLite detections from {path}: {exc}"
+            ) from exc
+
     return parse_detections(load_json(path), gt, prompt_sets, source=str(path))
 
 
