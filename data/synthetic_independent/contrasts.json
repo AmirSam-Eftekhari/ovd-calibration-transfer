@@ -1,0 +1,37 @@
+{
+ "contrasts": [
+  {
+   "contrast_id": "car__automobile",
+   "canonical_prompt_set": "base",
+   "alternate_prompt_set": "alt_car",
+   "target_category_id": 3,
+   "canonical_expression": "a car",
+   "alternate_expression": "an automobile",
+   "template": "a photo of {expression}",
+   "relation": "synonym",
+   "justification": "'automobile' and 'car' are standard dictionary synonyms for a passenger motor vehicle."
+  },
+  {
+   "contrast_id": "bicycle__push_bike",
+   "canonical_prompt_set": "base",
+   "alternate_prompt_set": "alt_bicycle",
+   "target_category_id": 4,
+   "canonical_expression": "a bicycle",
+   "alternate_expression": "a push bike",
+   "template": "a photo of {expression}",
+   "relation": "synonym",
+   "justification": "'push bike' is a (British) synonym for a pedal bicycle."
+  },
+  {
+   "contrast_id": "dog__puppy",
+   "canonical_prompt_set": "base",
+   "alternate_prompt_set": "alt_dog",
+   "target_category_id": 1,
+   "canonical_expression": "a dog",
+   "alternate_expression": "a puppy",
+   "template": "a photo of {expression}",
+   "relation": "hyponym",
+   "justification": "'puppy' denotes a young dog, a narrower concept; NOT a strict synonym."
+  }
+ ]
+}

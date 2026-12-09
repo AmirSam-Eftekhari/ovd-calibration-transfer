@@ -1,0 +1,62 @@
+{
+  "bicycle__push_bike": {
+    "isotonic|alt_bicycle": {
+      "all": {
+        "n_thresholds": 14
+      }
+    },
+    "isotonic|base": {
+      "all": {
+        "n_thresholds": 18
+      }
+    },
+    "platt|alt_bicycle": {
+      "all": {
+        "a": 1.756363494697156,
+        "at_lower_bound": false,
+        "b": -1.0957878553758067,
+        "converged": true,
+        "min_slope": 0.001
+      }
+    },
+    "platt|base": {
+      "all": {
+        "a": 1.5185984762385183,
+        "at_lower_bound": false,
+        "b": -0.4902635276708594,
+        "converged": true,
+        "min_slope": 0.001
+      }
+    }
+  },
+  "car__automobile": {
+    "isotonic|alt_car": {
+      "all": {
+        "n_thresholds": 20
+      }
+    },
+    "isotonic|base": {
+      "all": {
+        "n_thresholds": 14
+      }
+    },
+    "platt|alt_car": {
+      "all": {
+        "a": 0.9168230194318957,
+        "at_lower_bound": false,
+        "b": -1.6309729651507068,
+        "converged": true,
+        "min_slope": 0.001
+      }
+    },
+    "platt|base": {
+      "all": {
+        "a": 1.7943178877146049,
+        "at_lower_bound": false,
+        "b": -0.6380833771569869,
+        "converged": true,
+        "min_slope": 0.001
+      }
+    }
+  }
+}

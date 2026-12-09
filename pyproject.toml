@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ovd-calib"
+version = "0.4.2"
+description = "Cross-prompt confidence-calibration transfer for open-vocabulary object detection"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "scikit-learn", "pandas", "PyYAML", "iterative-stratification>=0.1.9"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+inference = ["torch", "transformers", "pillow"]
+
+[tool.setuptools]
+packages = ["ovd_calib"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["real_model: opt-in tests that download and run the real OWLv2 model (OVD_RUN_REAL_MODEL=1)"]

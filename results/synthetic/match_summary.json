@@ -1,0 +1,39 @@
+{
+  "cap_policy": "none",
+  "max_dets_per_image_category": null,
+  "min_score": 0.0,
+  "n_duplicate": 181,
+  "n_fp": 4255,
+  "n_ignored_crowd": 3,
+  "n_input_detections": 6679,
+  "n_removed_cap": 0,
+  "n_removed_min_score": 0,
+  "n_retained_detections": 6679,
+  "n_tp": 2240,
+  "per_prompt_set": {
+    "alt_bicycle": {
+      "n_input": 1658,
+      "n_removed_cap": 0,
+      "n_removed_min_score": 0,
+      "n_retained": 1658
+    },
+    "alt_car": {
+      "n_input": 1726,
+      "n_removed_cap": 0,
+      "n_removed_min_score": 0,
+      "n_retained": 1726
+    },
+    "alt_dog": {
+      "n_input": 1655,
+      "n_removed_cap": 0,
+      "n_removed_min_score": 0,
+      "n_retained": 1655
+    },
+    "base": {
+      "n_input": 1640,
+      "n_removed_cap": 0,
+      "n_removed_min_score": 0,
+      "n_retained": 1640
+    }
+  }
+}
