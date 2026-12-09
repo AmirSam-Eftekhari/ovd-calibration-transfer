@@ -297,6 +297,7 @@ def parse_detections(
     gt: GroundTruth,
     prompt_sets: Mapping[str, PromptSet],
     source: str = "detections",
+    active_prompt_ids: Sequence[str] | None = None,
 ) -> Detections:
     errs = _ErrorCollector(source)
     if not isinstance(data, Mapping):
@@ -367,25 +368,50 @@ def parse_detections(
         if not _is_int(qi) or qi < -1:
             errs.add(f"{where}: query_index must be a non-negative integer when present, got {qi!r}")
             continue
+
+        # SQLite supplies the original run-wide ID. JSON files retain the
+        # historical enumeration-based ID.
+        det_id = d.get("det_id", i)
+        if not _is_int(det_id) or det_id < 0:
+            errs.add(f"{where}: det_id must be a non-negative integer, got {det_id!r}")
+            continue
+
         x, y, w, h = (float(v) for v in d["bbox"])
-        rows.append((i, int(d["image_id"]), str(d["prompt_id"]), int(d["category_id"]), x, y, w, h, float(s),
-                     int(qi)))
+        rows.append((int(det_id), int(d["image_id"]), str(d["prompt_id"]), int(d["category_id"]),
+                     x, y, w, h, float(s), int(qi)))
     errs.raise_if_any()
 
     table = pd.DataFrame(
         rows, columns=["det_id", "image_id", "prompt_id", "category_id", "x", "y", "w", "h", "score",
                        "query_index"]
     ).astype({"det_id": "int64", "image_id": "int64", "category_id": "int64", "query_index": "int64"})
+    selected_prompts = run_prompts if active_prompt_ids is None else list(active_prompt_ids)
+    unknown_active = sorted(set(selected_prompts) - set(run_prompts))
+    if unknown_active:
+        raise ValidationError(
+            f"{source}: active prompt IDs are absent from metadata: {unknown_active}"
+        )
+
+    if not table.empty and not set(table["prompt_id"]).issubset(set(selected_prompts)):
+        raise ValidationError(
+            f"{source}: detections contain prompt IDs outside active_prompt_ids"
+        )
+
     return Detections(
         table=table,
         image_ids=np.array(sorted(run_images), dtype=np.int64),
-        prompt_ids=run_prompts,
+        prompt_ids=selected_prompts,
         meta=dict(meta),
     )
 
 
 def load_detections(
-    path: str | Path, gt: GroundTruth, prompt_sets: Mapping[str, PromptSet]
+    path: str | Path,
+    gt: GroundTruth,
+    prompt_sets: Mapping[str, PromptSet],
+    *,
+    prompt_ids: Sequence[str] | None = None,
+    category_ids: Sequence[int] | None = None,
 ) -> Detections:
     path = Path(path)
 
@@ -399,10 +425,17 @@ def load_detections(
             with SQLiteDetectionStore(path) as store:
                 data = {
                     "meta": store.get_meta(),
-                    "detections": store.iter_detections(),
+                    "detections": store.iter_detections(
+                        prompt_ids=prompt_ids,
+                        category_ids=category_ids,
+                    ),
                 }
                 return parse_detections(
-                    data, gt, prompt_sets, source=str(path)
+                    data,
+                    gt,
+                    prompt_sets,
+                    source=str(path),
+                    active_prompt_ids=prompt_ids,
                 )
         except ValidationError:
             raise
