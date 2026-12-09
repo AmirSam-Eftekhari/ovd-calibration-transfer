@@ -84,13 +84,31 @@ class SQLiteDetectionStore:
         return json.loads(row[0])
 
     def add_batch(self, records: Iterable[Mapping[str, Any]]) -> int:
-        """Insert one batch of detections and return the inserted row count.
-
-        Record order within and across batches is preserved.
-        """
+        """Insert records incrementally with bounded temporary memory."""
         self._ensure_open()
 
+        inserted = 0
+        batch_size = 1000
         rows = []
+
+        def insert_rows():
+            if not rows:
+                return 0
+            with self.conn:
+                self.conn.executemany(
+                    """
+                    INSERT INTO detections(
+                        image_id, prompt_id, category_id,
+                        x, y, w, h, score, query_index
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    rows,
+                )
+            count = len(rows)
+            rows.clear()
+            return count
+
         for record in records:
             bbox = record["bbox"]
             if len(bbox) != 4:
@@ -110,22 +128,11 @@ class SQLiteDetectionStore:
                 )
             )
 
-        if not rows:
-            return 0
+            if len(rows) >= batch_size:
+                inserted += insert_rows()
 
-        with self.conn:
-            self.conn.executemany(
-                """
-                INSERT INTO detections(
-                    image_id, prompt_id, category_id,
-                    x, y, w, h, score, query_index
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                rows,
-            )
-
-        return len(rows)
+        inserted += insert_rows()
+        return inserted
 
     def iter_detections(self, batch_size: int = 10_000):
         """Yield detections in original insertion order, using bounded batches."""

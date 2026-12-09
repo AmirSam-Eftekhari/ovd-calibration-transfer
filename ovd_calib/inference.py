@@ -54,6 +54,7 @@ from __future__ import annotations
 import contextlib
 import json
 import math
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -64,6 +65,7 @@ from .independent import (INDEP_FILTER_KEYS, candidates_to_detections, independe
                           scale_boxes_padded, to_numpy)
 from .io import load_ground_truth, load_json, load_prompt_sets, sha256_file
 from .sampling import sample_image_ids
+from .sqlite_store import SQLiteDetectionStore
 
 MODE_INDEPENDENT = "independent_class_queries"
 MODE_MAX_CLASS = "max_class_postprocess"
@@ -287,58 +289,133 @@ def run_inference(
     post_process = _post_process_fn(processor) if inference_mode == MODE_MAX_CLASS else None
     keys = INDEP_FILTER_KEYS if inference_mode == MODE_INDEPENDENT else FILTER_KEYS
     filter_stats = {p: dict.fromkeys(keys, 0) for p in use}
-    detections: List[Dict] = []
-    with inference_context():
-        for iid in image_ids:
-            image = image_loader(image_dir_p / file_names[iid])
-            w, h = image.size
-            for pid in use:
-                texts = [psets[pid].category_prompts[c] for c in categories]
-                inputs = processor(text=[texts], images=image, return_tensors="pt")
-                if hasattr(inputs, "to"):
-                    inputs = inputs.to(device)
-                outputs = model(**inputs)
-                if inference_mode == MODE_INDEPENDENT:
-                    cands, stats = independent_class_candidates(
-                        outputs.logits, outputs.pred_boxes, (w, h), score_threshold,
-                        top_k_per_category, class_chunk_size)
-                    dets = candidates_to_detections(cands, categories, iid, pid)
-                    for k, v in stats.items():
-                        filter_stats[pid][k] += v
-                    detections += dets
-                else:
-                    result = post_process(outputs=outputs, threshold=score_threshold, target_sizes=[(h, w)])[0]
-                    dets, stats = convert_results(result, categories, (w, h), top_k_per_category)
-                    for k, v in stats.items():
-                        filter_stats[pid][k] += v
-                    detections += [{"image_id": iid, "prompt_id": pid, **d} for d in dets]
-
-    meta = {
-        "detector": model_name, "synthetic": False,
-        "inference_mode": inference_mode,
-        "inference_mode_description": MODE_DESCRIPTIONS[inference_mode],
-        "score_threshold": float(score_threshold),
-        "score_threshold_rule": "keep score > threshold (strict, as in HF post-processing)",
-        "cap_policy": "none" if top_k_per_category is None else "per_image_per_category",
-        "top_k_per_category": top_k_per_category,
-        "class_chunk_size": class_chunk_size,
-        "max_images": max_images, "sampling_seed": seed,
-        "target_size_convention": (
-            "independent: own padding-aware scaling by max(height, width) (checked against HF)"
-            if inference_mode == MODE_INDEPENDENT else
-            "original (height, width); padding-aware HF post-processing"),
-        "query_order": "ascending category id, identical for every prompt set",
-        "category_order": categories,
-        "prompt_texts": {p: {str(c): psets[p].category_prompts[c] for c in categories} for p in use},
-        "contrast_manifest": contrast_meta,
-        "filter_stats": filter_stats,
-        "image_ids": image_ids, "prompt_ids": use,
-        **(extra_meta or {}),
-    }
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps({"meta": meta, "detections": detections}) + "\n", encoding="utf-8")
-    return out_path
+
+    sqlite_mode = out_path.suffix.lower() == ".sqlite"
+    temp_path = out_path.with_name(out_path.name + ".partial")
+    store = None
+
+    def cleanup_temp_files():
+        for candidate in (
+            temp_path,
+            Path(str(temp_path) + "-wal"),
+            Path(str(temp_path) + "-shm"),
+        ):
+            try:
+                candidate.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    if sqlite_mode:
+        cleanup_temp_files()
+
+    try:
+        if sqlite_mode:
+            store = SQLiteDetectionStore(temp_path, overwrite=True)
+            detections = None
+        else:
+            detections: List[Dict] = []
+
+        with inference_context():
+            for iid in image_ids:
+                image = image_loader(image_dir_p / file_names[iid])
+                w, h = image.size
+
+                for pid in use:
+                    texts = [psets[pid].category_prompts[c] for c in categories]
+                    inputs = processor(text=[texts], images=image, return_tensors="pt")
+
+                    if hasattr(inputs, "to"):
+                        inputs = inputs.to(device)
+
+                    outputs = model(**inputs)
+
+                    if inference_mode == MODE_INDEPENDENT:
+                        cands, stats = independent_class_candidates(
+                            outputs.logits,
+                            outputs.pred_boxes,
+                            (w, h),
+                            score_threshold,
+                            top_k_per_category,
+                            class_chunk_size,
+                        )
+                        dets = candidates_to_detections(cands, categories, iid, pid)
+
+                    else:
+                        result = post_process(
+                            outputs=outputs,
+                            threshold=score_threshold,
+                            target_sizes=[(h, w)],
+                        )[0]
+                        raw_dets, stats = convert_results(
+                            result, categories, (w, h), top_k_per_category
+                        )
+                        dets = [
+                            {"image_id": iid, "prompt_id": pid, **d}
+                            for d in raw_dets
+                        ]
+
+                    for k, v in stats.items():
+                        filter_stats[pid][k] += v
+
+                    if sqlite_mode:
+                        store.add_batch(dets)
+                    else:
+                        detections.extend(dets)
+
+        meta = {
+            "detector": model_name,
+            "synthetic": False,
+            "inference_mode": inference_mode,
+            "inference_mode_description": MODE_DESCRIPTIONS[inference_mode],
+            "score_threshold": float(score_threshold),
+            "score_threshold_rule": "keep score > threshold (strict, as in HF post-processing)",
+            "cap_policy": "none" if top_k_per_category is None else "per_image_per_category",
+            "top_k_per_category": top_k_per_category,
+            "class_chunk_size": class_chunk_size,
+            "max_images": max_images,
+            "sampling_seed": seed,
+            "target_size_convention": (
+                "independent: own padding-aware scaling by max(height, width) (checked against HF)"
+                if inference_mode == MODE_INDEPENDENT
+                else "original (height, width); padding-aware HF post-processing"
+            ),
+            "query_order": "ascending category id, identical for every prompt set",
+            "category_order": categories,
+            "prompt_texts": {
+                p: {str(c): psets[p].category_prompts[c] for c in categories}
+                for p in use
+            },
+            "contrast_manifest": contrast_meta,
+            "filter_stats": filter_stats,
+            "image_ids": image_ids,
+            "prompt_ids": use,
+            **(extra_meta or {}),
+        }
+
+        if sqlite_mode:
+            store.set_meta(meta)
+            store.close()
+            store = None
+            os.replace(temp_path, out_path)
+        else:
+            out_path.write_text(
+                json.dumps({"meta": meta, "detections": detections}) + "\n",
+                encoding="utf-8",
+            )
+
+        return out_path
+
+    except Exception:
+        if store is not None:
+            store.close()
+            store = None
+
+        if sqlite_mode:
+            cleanup_temp_files()
+
+        raise
 
 
 def run_owlv2(
