@@ -1,4 +1,4 @@
-﻿"""Disk-backed storage for detection records.
+"""Disk-backed storage for detection records.
 
 The store preserves insertion order and the legacy JSON detection schema.
 It deliberately does not perform semantic validation; io.py remains
@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 
 class SQLiteDetectionStore:
@@ -134,20 +134,51 @@ class SQLiteDetectionStore:
         inserted += insert_rows()
         return inserted
 
-    def iter_detections(self, batch_size: int = 10_000):
-        """Yield detections in original insertion order, using bounded batches."""
+    def iter_detections(
+        self,
+        batch_size: int = 10_000,
+        *,
+        prompt_ids: Sequence[str] | None = None,
+        category_ids: Sequence[int] | None = None,
+        image_ids: Sequence[int] | None = None,
+    ):
+        """Yield detections in insertion order with optional SQL filters."""
         self._ensure_open()
 
         if batch_size <= 0:
             raise ValueError("batch_size must be positive")
+
+        filters = (
+            ("prompt_id", prompt_ids),
+            ("category_id", category_ids),
+            ("image_id", image_ids),
+        )
+
+        clauses = []
+        params = []
+
+        for column, values in filters:
+            if values is None:
+                continue
+            values = list(values)
+            if not values:
+                return
+            clauses.append(
+                f"{column} IN ({','.join('?' for _ in values)})"
+            )
+            params.extend(values)
+
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
 
         cursor = self.conn.execute(
             """
             SELECT image_id, prompt_id, category_id,
                    x, y, w, h, score, query_index
             FROM detections
-            ORDER BY seq
             """
+            + where
+            + " ORDER BY seq",
+            params,
         )
 
         while True:
@@ -157,12 +188,8 @@ class SQLiteDetectionStore:
 
             for row in batch:
                 (
-                    image_id,
-                    prompt_id,
-                    category_id,
-                    x, y, w, h,
-                    score,
-                    query_index,
+                    image_id, prompt_id, category_id,
+                    x, y, w, h, score, query_index,
                 ) = row
 
                 yield {
@@ -196,4 +223,3 @@ class SQLiteDetectionStore:
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         self.close()
-

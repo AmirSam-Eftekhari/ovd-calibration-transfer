@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from ovd_calib.sqlite_store import SQLiteDetectionStore
 
@@ -99,4 +99,35 @@ def test_closed_store_rejects_operations(tmp_path):
 
     with pytest.raises(RuntimeError, match="closed"):
         store.count()
+
+
+def test_sqlite_iterator_filters_preserve_insertion_order(tmp_path):
+    records = [
+        {"image_id": 1, "prompt_id": "base", "category_id": 2,
+         "bbox": [1, 2, 3, 4], "score": 0.75},
+        {"image_id": 2, "prompt_id": "alternate", "category_id": 3,
+         "bbox": [5, 6, 7, 8], "score": 0.60},
+        {"image_id": 3, "prompt_id": "base", "category_id": 2,
+         "bbox": [9, 10, 11, 12], "score": 0.90},
+        {"image_id": 4, "prompt_id": "base", "category_id": 3,
+         "bbox": [2, 3, 4, 5], "score": 0.80},
+    ]
+
+    with SQLiteDetectionStore(tmp_path / "filtered.sqlite") as store:
+        store.add_batch(records)
+
+        result = list(store.iter_detections(
+            batch_size=1,
+            prompt_ids=["base"],
+            category_ids=[2],
+            image_ids=[1, 3, 4],
+        ))
+
+        assert [row["image_id"] for row in result] == [1, 3]
+
+        empty = list(store.iter_detections(prompt_ids=[]))
+        assert empty == []
+
+        all_rows = list(store.iter_detections(batch_size=2))
+        assert [row["image_id"] for row in all_rows] == [1, 2, 3, 4]
 
