@@ -277,7 +277,8 @@ def _run_sqlite_contrasts_pipeline(cfg: ExperimentConfig) -> TransferResults:
     }
 
     parts: Dict[str, List[pd.DataFrame]] = {
-        "metrics": [], "gaps": [], "detection": [], "population": []
+        "metrics": [], "gaps": [], "detection": [], "population": [],
+        "bootstrap_replicates": [],
     }
     skipped, params = [], {}
     processed_prompts = set()
@@ -392,6 +393,9 @@ def _run_sqlite_contrasts_pipeline(cfg: ExperimentConfig) -> TransferResults:
             parts["metrics"].append(_prefix(res.metrics, tag))
             parts["gaps"].append(_prefix(res.gaps, tag))
             parts["population"].append(_prefix(res.population, tag))
+            parts["bootstrap_replicates"].append(
+                _prefix(res.bootstrap_replicates, tag)
+            )
             parts["detection"].append(
                 _prefix(res.detection.assign(category_scope="target"), tag)
             )
@@ -455,6 +459,9 @@ def _run_sqlite_contrasts_pipeline(cfg: ExperimentConfig) -> TransferResults:
         gaps=pd.concat(parts["gaps"], ignore_index=True),
         detection=pd.concat(parts["detection"], ignore_index=True),
         population=pd.concat(parts["population"], ignore_index=True),
+        bootstrap_replicates=pd.concat(
+            parts["bootstrap_replicates"], ignore_index=True
+        ),
         skipped=skipped,
         calibrator_params=params,
     )
@@ -509,6 +516,11 @@ def _run_sqlite_contrasts_pipeline(cfg: ExperimentConfig) -> TransferResults:
     )
     results.gaps.to_csv(
         out / "transfer_gaps.csv", index=False, float_format="%.6f"
+    )
+    results.bootstrap_replicates.to_csv(
+        out / "bootstrap_gap_replicates.csv",
+        index=False,
+        float_format="%.12g",
     )
     results.detection.to_csv(
         out / "detection_metrics.csv", index=False, float_format="%.6f"

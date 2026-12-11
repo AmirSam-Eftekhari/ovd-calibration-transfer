@@ -1,11 +1,41 @@
+﻿# Python
 __pycache__/
-*.pyc
-.pytest_cache/
+*.py[cod]
 *.egg-info/
-results/*
-!results/synthetic/
-data/coco/
+.pytest_cache/
+.venv/
+venv/
 
-# Local backups and temporary artifacts
+# Environments and secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local backups and temporary inspection files
 *.bak
 *.pre_*.bak
+*_inspection.txt
+test_results*.txt
+
+# Archives and temporary package snapshots
+*.zip
+_ovd_manuscript_package/
+claude_audit_package/
+
+# COCO source data and raw detections
+data/coco/
+*.sqlite
+*.sqlite3
+*.db
+
+# Experimental outputs: keep synthetic reference outputs only
+results/*
+!results/synthetic/
+
+!results/release/

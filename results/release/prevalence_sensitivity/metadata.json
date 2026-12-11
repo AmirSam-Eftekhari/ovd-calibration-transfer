@@ -1,0 +1,62 @@
+{
+  "experiment": "target-prevalence-informed intercept adjustment",
+  "n_bootstrap": 10000,
+  "seed": 20261212,
+  "n_bins": 15,
+  "adjustment": "b_adj = b_source + logit(pi_target) - logit(pi_source)",
+  "prevalence_unit": "eligible detection-level calibration rows",
+  "target_prevalence_uses_target_calibration_labels": true,
+  "label_shift_assumption": "The adjustment is diagnostic and assumes class-conditional score distributions are invariant between source and target.",
+  "targets": {
+    "car": {
+      "target_category_id": 3,
+      "alternate_prompt": "alt_car__automobile",
+      "cross1_source": "book",
+      "cross2_source": "dining_table",
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "target_calibration_detection_prevalence": 0.022371255140003918,
+      "interpretation": "Target-prevalence-informed label-shift sensitivity analysis; uses target calibration labels and is not label-free transfer."
+    },
+    "motorcycle": {
+      "target_category_id": 4,
+      "alternate_prompt": "alt_motorcycle__motorbike",
+      "cross1_source": "boat",
+      "cross2_source": "wine_glass",
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "target_calibration_detection_prevalence": 0.008745461054569631,
+      "interpretation": "Target-prevalence-informed label-shift sensitivity analysis; uses target calibration labels and is not label-free transfer."
+    },
+    "couch": {
+      "target_category_id": 63,
+      "alternate_prompt": "alt_couch__sofa",
+      "cross1_source": "cup",
+      "cross2_source": "bowl",
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "target_calibration_detection_prevalence": 0.008100059559261465,
+      "interpretation": "Target-prevalence-informed label-shift sensitivity analysis; uses target calibration labels and is not label-free transfer."
+    },
+    "tv": {
+      "target_category_id": 72,
+      "alternate_prompt": "alt_tv__television",
+      "cross1_source": "keyboard",
+      "cross2_source": "traffic_light",
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "target_calibration_detection_prevalence": 0.005232105087387287,
+      "interpretation": "Target-prevalence-informed label-shift sensitivity analysis; uses target calibration labels and is not label-free transfer."
+    },
+    "cell_phone": {
+      "target_category_id": 77,
+      "alternate_prompt": "alt_cell_phone__mobile_phone",
+      "cross1_source": "spoon",
+      "cross2_source": "fork",
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "target_calibration_detection_prevalence": 0.0028264418508320947,
+      "interpretation": "Target-prevalence-informed label-shift sensitivity analysis; uses target calibration labels and is not label-free transfer."
+    }
+  }
+}

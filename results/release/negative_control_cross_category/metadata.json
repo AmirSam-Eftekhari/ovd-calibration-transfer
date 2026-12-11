@@ -1,0 +1,87 @@
+{
+  "experiment": "cross-category negative control",
+  "prompt_id": "base",
+  "seed": 20261210,
+  "n_bootstrap": 1000,
+  "confidence_level": 0.95,
+  "bootstrap_unit": "image",
+  "resample_calibration": true,
+  "n_bins": 15,
+  "calibrator": "Platt",
+  "min_positives": 20,
+  "min_negatives": 20,
+  "target_smoothing": true,
+  "min_slope": 0.001,
+  "pairs": {
+    "car": [
+      {
+        "source_id": 3,
+        "source": "car",
+        "target_id": 84,
+        "target": "book"
+      },
+      {
+        "source_id": 3,
+        "source": "car",
+        "target_id": 67,
+        "target": "dining_table"
+      }
+    ],
+    "motorcycle": [
+      {
+        "source_id": 4,
+        "source": "motorcycle",
+        "target_id": 9,
+        "target": "boat"
+      },
+      {
+        "source_id": 4,
+        "source": "motorcycle",
+        "target_id": 46,
+        "target": "wine_glass"
+      }
+    ],
+    "couch": [
+      {
+        "source_id": 63,
+        "source": "couch",
+        "target_id": 47,
+        "target": "cup"
+      },
+      {
+        "source_id": 63,
+        "source": "couch",
+        "target_id": 51,
+        "target": "bowl"
+      }
+    ],
+    "tv": [
+      {
+        "source_id": 72,
+        "source": "tv",
+        "target_id": 76,
+        "target": "keyboard"
+      },
+      {
+        "source_id": 72,
+        "source": "tv",
+        "target_id": 10,
+        "target": "traffic_light"
+      }
+    ],
+    "cell_phone": [
+      {
+        "source_id": 77,
+        "source": "cell_phone",
+        "target_id": 50,
+        "target": "spoon"
+      },
+      {
+        "source_id": 77,
+        "source": "cell_phone",
+        "target_id": 48,
+        "target": "fork"
+      }
+    ]
+  }
+}
