@@ -12,6 +12,7 @@ output_dir: ../results/coco_owlv2
 experiment:
   mode: contrasts
   include_relations: [synonym]
+  inference_mode: independent_class_queries   # refuse detections produced in any other mode
 
 matching:
   iou_threshold: 0.5

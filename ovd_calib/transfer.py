@@ -149,6 +149,7 @@ class TransferResults:
     skipped: List[Dict] = field(default_factory=list)
     calibrator_params: Dict = field(default_factory=dict)
     population: pd.DataFrame = field(default_factory=pd.DataFrame)
+    bootstrap_replicates: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
 # --------------------------------------------------------------------------- #
@@ -342,6 +343,7 @@ def run_transfer_experiment(
     # Paired gaps vs oracle and vs uncalibrated.
     key_pos = {(t, c, m, src): k for k, (t, c, m, src, _) in enumerate(keys)}
     gap_rows = []
+    replicate_rows = []
     for k, (t, c, m, src, srcs) in enumerate(keys):
         if c not in (CROSS, POOLED):
             continue
@@ -351,6 +353,18 @@ def run_transfer_experiment(
                 diff_point = point[k, j] - point[r, j]
                 diff_reps = reps[:, k, j] - reps[:, r, j]
                 ci = percentile_ci(diff_reps, diff_point, settings.confidence_level)
+                for replicate, difference in enumerate(diff_reps):
+                    replicate_rows.append({
+                        "target_prompt": t,
+                        "condition": c,
+                        "method": m,
+                        "analysis_role": ROLES[m],
+                        "source_prompt": src,
+                        "reference": ref_name,
+                        "metric": name,
+                        "replicate": replicate,
+                        "difference": float(difference),
+                    })
                 gap_rows.append({
                     "target_prompt": t, "condition": c, "method": m, "analysis_role": ROLES[m],
                     "source_prompt": src, "reference": ref_name, "metric": name, **ci,
@@ -376,5 +390,7 @@ def run_transfer_experiment(
 
     return TransferResults(
         metrics=metrics_df, gaps=gaps_df, detection=detection_df, skipped=skipped,
-        calibrator_params=params, population=pd.DataFrame(population_rows),
+        calibrator_params=params,
+        population=pd.DataFrame(population_rows),
+        bootstrap_replicates=pd.DataFrame(replicate_rows),
     )

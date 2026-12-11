@@ -1,0 +1,14 @@
+{
+  "_note": "PROPOSED pilot contrasts. Relations/justifications are claims for YOU to review and edit; nothing here is verified.",
+  "template": "a photo of {expression}",
+  "contrasts": [
+    {"category": "car", "alternate": "automobile", "relation": "synonym",
+     "justification": "Standard dictionary synonyms for a passenger motor vehicle."},
+    {"category": "couch", "alternate": "sofa", "relation": "synonym",
+     "justification": "Standard dictionary synonyms for an upholstered seat for several people."},
+    {"category": "tv", "alternate": "television", "relation": "synonym",
+     "justification": "'tv' is the abbreviation of 'television'; same referent."},
+    {"category": "cell phone", "alternate": "mobile phone", "relation": "synonym",
+     "justification": "Regional synonyms (US/UK) for a handheld wireless telephone."}
+  ]
+}

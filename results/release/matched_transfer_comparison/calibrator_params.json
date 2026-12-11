@@ -1,0 +1,197 @@
+[
+  {
+    "target": "car",
+    "target_category_id": 3,
+    "alternate_prompt": "alt_car__automobile",
+    "cross1_source": "book",
+    "cross1_source_id": 84,
+    "cross2_source": "dining_table",
+    "cross2_source_id": 67,
+    "models": {
+      "lexical": {
+        "a": 3.1885034709106574,
+        "b": 4.180916219098804,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross1": {
+        "a": 2.3355081777800004,
+        "b": 2.1998923898361427,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross2": {
+        "a": 1.9196132522259277,
+        "b": 1.6603789165397367,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "oracle": {
+        "a": 3.124212122637547,
+        "b": 4.0299764254246435,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      }
+    }
+  },
+  {
+    "target": "motorcycle",
+    "target_category_id": 4,
+    "alternate_prompt": "alt_motorcycle__motorbike",
+    "cross1_source": "boat",
+    "cross1_source_id": 9,
+    "cross2_source": "wine_glass",
+    "cross2_source_id": 46,
+    "models": {
+      "lexical": {
+        "a": 2.8700255574822355,
+        "b": 1.7452711795888383,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross1": {
+        "a": 2.4946473943417553,
+        "b": 1.3786514825193312,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross2": {
+        "a": 2.7820829741223503,
+        "b": 2.5812297539140037,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "oracle": {
+        "a": 2.8840854351628296,
+        "b": 1.8331301873822012,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      }
+    }
+  },
+  {
+    "target": "couch",
+    "target_category_id": 63,
+    "alternate_prompt": "alt_couch__sofa",
+    "cross1_source": "cup",
+    "cross1_source_id": 47,
+    "cross2_source": "bowl",
+    "cross2_source_id": 51,
+    "models": {
+      "lexical": {
+        "a": 2.5857997503792483,
+        "b": 1.682817707553479,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross1": {
+        "a": 2.9739879650546936,
+        "b": 3.3703980091783325,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross2": {
+        "a": 2.9214916612438806,
+        "b": 2.6339511734355865,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "oracle": {
+        "a": 2.5414643307414946,
+        "b": 1.4401368022202257,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      }
+    }
+  },
+  {
+    "target": "tv",
+    "target_category_id": 72,
+    "alternate_prompt": "alt_tv__television",
+    "cross1_source": "keyboard",
+    "cross1_source_id": 76,
+    "cross2_source": "traffic_light",
+    "cross2_source_id": 10,
+    "models": {
+      "lexical": {
+        "a": 2.6066421673155484,
+        "b": 1.5288518604900299,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross1": {
+        "a": 1.97396330072578,
+        "b": -0.39655451764852073,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross2": {
+        "a": 2.6756026571275986,
+        "b": 1.1463210188628916,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "oracle": {
+        "a": 2.886997730422293,
+        "b": 1.7474604750676426,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      }
+    }
+  },
+  {
+    "target": "cell_phone",
+    "target_category_id": 77,
+    "alternate_prompt": "alt_cell_phone__mobile_phone",
+    "cross1_source": "spoon",
+    "cross1_source_id": 50,
+    "cross2_source": "fork",
+    "cross2_source_id": 48,
+    "models": {
+      "lexical": {
+        "a": 2.537211104167599,
+        "b": 1.2505152959527377,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross1": {
+        "a": 2.5368148569029745,
+        "b": 0.9491385853462578,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "cross2": {
+        "a": 2.8127889648031763,
+        "b": 0.9364660638440492,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      },
+      "oracle": {
+        "a": 2.6366160842535367,
+        "b": 0.9904882257976486,
+        "min_slope": 0.001,
+        "at_lower_bound": false,
+        "converged": true
+      }
+    }
+  }
+]

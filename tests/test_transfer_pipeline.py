@@ -245,3 +245,136 @@ def test_config_validation(raw, msg):
 def test_config_paths_relative_to_config_file(tmp_path):
     cfg = load_config(ROOT / "configs" / "synthetic.yaml")
     assert cfg.resolve(cfg.data.detections) == (ROOT / "data" / "synthetic" / "detections.json").resolve()
+
+
+def test_all_shipped_configs_parse():
+    for p in sorted((ROOT / "configs").glob("*.yaml")):
+        cfg = load_config(p)
+        assert cfg.seed == 20261203, p.name
+    assert load_config(ROOT / "configs" / "coco_pilot_template.yaml").experiment.inference_mode == \
+        "independent_class_queries"
+    assert load_config(ROOT / "configs" / "synthetic_independent.yaml").matching.max_dets_per_image_category is None
+
+def test_pipeline_multilabel_stratified_end_to_end(tmp_path):
+    from ovd_calib.pipeline import run
+
+    cfg = load_config(_config(
+        tmp_path,
+        split={"method": "multilabel_stratified"},
+    ))
+    run(cfg)
+
+    out = tmp_path / "out"
+    split_data = json.loads((out / "split.json").read_text())
+    manifest = json.loads((out / "run_manifest.json").read_text())
+
+    calibration = set(split_data["calibration"])
+    test = set(split_data["test"])
+
+    gt_path = ROOT / "data" / "synthetic" / "ground_truth.json"
+    gt = parse_ground_truth(json.loads(gt_path.read_text()))
+
+    n_images = len(gt.image_ids)
+    n_calibration = int(n_images * 0.5)
+
+    assert split_data["method"] == "multilabel_stratified"
+    assert len(calibration) == n_calibration
+    assert len(test) == n_images - n_calibration
+    assert calibration.isdisjoint(test)
+    assert calibration | test == set(gt.image_ids.tolist())
+
+    assert manifest["split"]["method"] == "multilabel_stratified"
+    assert manifest["split"]["n_calibration_images"] == n_calibration
+    assert manifest["split"]["n_test_images"] == n_images - n_calibration
+
+    prevalence = split_data["category_prevalence"]
+    assert prevalence == manifest["split"]["category_prevalence"]
+
+    target_categories = split_data["stratification_categories"]
+    assert sorted(int(k) for k in prevalence) == target_categories
+
+    for category_id in target_categories:
+        positive_ids = set(
+            gt.annotations.loc[
+                (gt.annotations["category_id"] == category_id)
+                & (gt.annotations["iscrowd"] == 0),
+                "image_id",
+            ].astype(int)
+        )
+        stats = prevalence[str(category_id)]
+
+        assert stats["positive_images_total"] == len(positive_ids)
+        assert stats["positive_images_calibration"] == len(positive_ids & calibration)
+        assert stats["positive_images_test"] == len(positive_ids & test)
+
+def test_json_sqlite_pipeline_parity_end_to_end(tmp_path):
+    from ovd_calib.pipeline import run
+    from ovd_calib.sqlite_store import SQLiteDetectionStore
+
+    source = ROOT / "data" / "synthetic" / "detections.json"
+    data = json.loads(source.read_text(encoding="utf-8"))
+
+    # Build a SQLite copy while preserving metadata and detection order.
+    sqlite_path = tmp_path / "detections.sqlite"
+    with SQLiteDetectionStore(sqlite_path) as store:
+        store.set_meta(data["meta"])
+        store.add_batch(data["detections"])
+        assert store.count() == len(data["detections"])
+
+    # Prepare independent configurations and output directories.
+    json_dir = tmp_path / "json"
+    sqlite_dir = tmp_path / "sqlite"
+    json_dir.mkdir()
+    sqlite_dir.mkdir()
+
+    json_cfg = load_config(_config(json_dir))
+    sqlite_cfg = load_config(
+        _config(sqlite_dir, data={"detections": str(sqlite_path)})
+    )
+
+    # Execute both complete pipelines.
+    run(json_cfg)
+    run(sqlite_cfg)
+
+    json_out = json_dir / "out"
+    sqlite_out = sqlite_dir / "out"
+
+    # JSON artifacts must be byte-identical.
+    for name in [
+        "split.json",
+        "match_summary.json",
+        "calibrator_params.json",
+        "skipped.json",
+    ]:
+        assert (json_out / name).read_bytes() == (
+            sqlite_out / name
+        ).read_bytes(), name
+
+    # All metric tables must be exactly equal.
+    for name in [
+        "calibration_metrics.csv",
+        "transfer_gaps.csv",
+        "detection_metrics.csv",
+        "calibration_population.csv",
+    ]:
+        left = pd.read_csv(json_out / name)
+        right = pd.read_csv(sqlite_out / name)
+        pd.testing.assert_frame_equal(left, right, check_exact=True)
+
+    # Matched rows may be emitted in a different order.
+    left = pd.read_csv(json_out / "matched_detections.csv")
+    right = pd.read_csv(sqlite_out / "matched_detections.csv")
+
+    left = left.sort_values("det_id").reset_index(drop=True)
+    right = right.sort_values("det_id").reset_index(drop=True)
+
+    pd.testing.assert_frame_equal(left, right, check_exact=True)
+
+    # Input paths and hashes differ; scientific split metadata must not.
+    left_manifest = json.loads(
+        (json_out / "run_manifest.json").read_text(encoding="utf-8")
+    )
+    right_manifest = json.loads(
+        (sqlite_out / "run_manifest.json").read_text(encoding="utf-8")
+    )
+    assert left_manifest["split"] == right_manifest["split"]

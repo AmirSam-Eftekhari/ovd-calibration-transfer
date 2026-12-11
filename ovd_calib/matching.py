@@ -106,6 +106,12 @@ def match_group(
     if n == 0:
         return status, matched, overlap
 
+    if m == 0:
+        # No GT of this class in this image: every detection is a false positive.
+        # (Fast path; identical to the general loop's result, and it matters for
+        # independent_class_queries where most (image, class) groups have no GT.)
+        return status, matched, overlap
+
     regular = np.flatnonzero(~gt_is_crowd)
     crowd = np.flatnonzero(gt_is_crowd)
     ious = iou_matrix(det_boxes, gt_boxes[regular])  # (n, |regular|)

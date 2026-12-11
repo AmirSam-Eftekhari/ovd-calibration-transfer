@@ -143,8 +143,10 @@ def setup(tmp_path):
 
 
 def _run(s, script, processor=None, **kw):
+    """Original-mode (max_class_postprocess) regression helper."""
     proc = processor or MockProcessor()
     model = MockModel(script)
+    kw.setdefault("inference_mode", "max_class_postprocess")
     path = run_inference(s.gt, s.prompts, s.img_dir, s.out, proc, model, image_loader=s.loader, **kw)
     return json.loads(path.read_text()), proc, model
 
@@ -254,11 +256,11 @@ def test_invalid_image_path_fails_before_any_model_call(setup):
     model = MockModel(lambda t, im: [])
     with pytest.raises(ValidationError, match="not found"):
         run_inference(setup.gt, setup.prompts, setup.img_dir, setup.out, MockProcessor(), model,
-                      image_loader=setup.loader)
+                      inference_mode="max_class_postprocess", image_loader=setup.loader)
     assert model.n_calls == 0
     with pytest.raises(ValidationError, match="image directory not found"):
         run_inference(setup.gt, setup.prompts, str(setup.root / "nope"), setup.out, MockProcessor(), model,
-                      image_loader=setup.loader)
+                      inference_mode="max_class_postprocess", image_loader=setup.loader)
 
 
 def test_boxes_in_padding_dropped_partial_kept_unclipped(setup):
@@ -317,3 +319,31 @@ def test_legacy_side_side_vs_hw_equivalence_documented():
     np.testing.assert_allclose(hw, [50, 0, 150, 100])
     assert not np.allclose(legacy_hw, hw)
     assert all(math.isfinite(v) for v in hw)
+
+
+# ----------------------- original-mode regression (v0.4) ----------------------- #
+def test_mode_is_required_and_recorded(setup):
+    with pytest.raises(ConfigError, match="no default"):
+        run_inference(setup.gt, setup.prompts, setup.img_dir, setup.out, MockProcessor(),
+                      MockModel(lambda t, im: []), inference_mode=None, image_loader=setup.loader)
+    out, _, _ = _run(setup, lambda t, im: [((1, 1, 20, 20), 1, 1.0)])
+    m = out["meta"]
+    assert m["inference_mode"] == "max_class_postprocess"
+    assert m["prompt_texts"]["alt_car"]["3"] == "a photo of an automobile"
+    assert set(m["filter_stats"]["base"]) == {"n_raw_boxes", "n_dropped_degenerate", "n_dropped_outside_image",
+                                              "n_kept_partially_outside", "n_truncated_by_cap", "n_written"}
+    assert all("query_index" not in d for d in out["detections"])  # original schema unchanged
+
+
+def test_original_mode_has_cross_class_competition():
+    """Documents the confound that motivated independent_class_queries: with the HF
+    max over classes, raising class A's logit on a query removes that query from class B."""
+    make = lambda logits, boxes: SimpleNamespace(logits=np.array(logits), pred_boxes=np.array(boxes))  # noqa: E731
+    box = [[[0.5, 0.5, 0.2, 0.2]]]
+    before = hf_padding_aware_post_process(make([[[2.0, 1.0]]], box), 0.01, [(100, 100)])[0]
+    after = hf_padding_aware_post_process(make([[[5.0, 1.0]]], box), 0.01, [(100, 100)])[0]  # only class 0 changed
+    assert list(before["labels"]) == [0] and list(after["labels"]) == [0]
+    # class 1 never receives this query in either case, and its raw score (sigmoid(1.0)) is lost.
+    assert len(before["scores"]) == 1 and len(after["scores"]) == 1
+    swapped = hf_padding_aware_post_process(make([[[0.5, 1.0]]], box), 0.01, [(100, 100)])[0]
+    assert list(swapped["labels"]) == [1]  # lowering class 0 flips the query to class 1

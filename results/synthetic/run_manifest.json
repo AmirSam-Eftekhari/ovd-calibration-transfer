@@ -32,6 +32,7 @@
       "include_relations": [
         "synonym"
       ],
+      "inference_mode": "synthetic_generator",
       "mode": "contrasts"
     },
     "matching": {
@@ -89,7 +90,7 @@
       }
     ]
   },
-  "created_utc": "2026-12-03T17:31:43+00:00",
+  "created_utc": "2026-12-08T06:21:28+00:00",
   "experiment_mode": "contrasts",
   "filtering": {
     "evaluation_time": {
@@ -133,6 +134,12 @@
     },
     "inference_time_meta": {
       "cap_policy": "none",
+      "category_order": [
+        1,
+        2,
+        3,
+        4
+      ],
       "detector": "synthetic-generator",
       "generator_params": {
         "alternate_target_category": {
@@ -162,12 +169,39 @@
           "temperature": 1.0
         }
       },
+      "inference_mode": "synthetic_generator",
       "prompt_ids": [
         "base",
         "alt_car",
         "alt_bicycle",
         "alt_dog"
       ],
+      "prompt_texts": {
+        "alt_bicycle": {
+          "1": "a photo of a dog",
+          "2": "a photo of a cat",
+          "3": "a photo of a car",
+          "4": "a photo of a push bike"
+        },
+        "alt_car": {
+          "1": "a photo of a dog",
+          "2": "a photo of a cat",
+          "3": "a photo of an automobile",
+          "4": "a photo of a bicycle"
+        },
+        "alt_dog": {
+          "1": "a photo of a puppy",
+          "2": "a photo of a cat",
+          "3": "a photo of a car",
+          "4": "a photo of a bicycle"
+        },
+        "base": {
+          "1": "a photo of a dog",
+          "2": "a photo of a cat",
+          "3": "a photo of a car",
+          "4": "a photo of a bicycle"
+        }
+      },
       "score_threshold": 0.0,
       "seed": 0,
       "synthetic": true,
@@ -175,6 +209,7 @@
     },
     "note": "Inference-time thresholds/caps are those recorded by the detector run; evaluation-time filtering is applied identically to every prompt set."
   },
+  "inference_mode": "synthetic_generator",
   "inputs": {
     "contrasts": {
       "path": "/home/claude/ovd-calib-transfer/data/synthetic/contrasts.json",
@@ -182,7 +217,7 @@
     },
     "detections": {
       "path": "/home/claude/ovd-calib-transfer/data/synthetic/detections.json",
-      "sha256": "e4b3cb72173bdc691634e0a806e3a7fb3f2c7d4e18e421697e7c78efd1c5026e"
+      "sha256": "f73d9aad67e4027429900d09dcc3cd60caac41eace44c16a8b03a47b041ee6e0"
     },
     "ground_truth": {
       "path": "/home/claude/ovd-calib-transfer/data/synthetic/ground_truth.json",
@@ -197,9 +232,9 @@
   "seed": 20261203,
   "versions": {
     "numpy": "2.5.3",
-    "ovd_calib": "0.3.0",
+    "ovd_calib": "0.4.0",
     "pandas": "3.0.5",
-    "platform": "Linux-6.18.44-fc-v1157-x86_64-with-glibc2.39",
+    "platform": "Linux-6.18.44-fc-v1362-x86_64-with-glibc2.39",
     "python": "3.13.18",
     "pyyaml": "6.0.3",
     "scikit-learn": "1.9.1",

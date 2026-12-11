@@ -10,6 +10,7 @@ output_dir: ../results/synthetic
 
 experiment:
   mode: contrasts                # contrasts (main) | prompt_sets (exploratory)
+  inference_mode: synthetic_generator
   include_relations: [synonym]   # hyponym/hypernym/... only if explicitly justified and listed
 
 matching:

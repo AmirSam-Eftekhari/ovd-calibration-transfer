@@ -2,6 +2,10 @@
 > planted effects. They say nothing about real detectors and must not be
 > reported as experimental evidence. They exist only to exercise the pipeline.
 
+Inference mode: **synthetic_generator**
+
+Candidate composition after matching (all prompt sets, all categories): 2240 tp, 4255 fp, 181 duplicate, 3 ignored (crowd).
+
 # Calibration transfer summary
 
 Mode: **contrasts** (relations included: synonym)

@@ -1,0 +1,44 @@
+{
+ "prompt_sets": [
+  {
+   "id": "base",
+   "description": "template 'a photo of {expression}', canonical names",
+   "category_prompts": {
+    "1": "a photo of a dog",
+    "2": "a photo of a cat",
+    "3": "a photo of a car",
+    "4": "a photo of a bicycle"
+   }
+  },
+  {
+   "id": "alt_car",
+   "description": "base with category 3 changed to 'an automobile'",
+   "category_prompts": {
+    "1": "a photo of a dog",
+    "2": "a photo of a cat",
+    "3": "a photo of an automobile",
+    "4": "a photo of a bicycle"
+   }
+  },
+  {
+   "id": "alt_bicycle",
+   "description": "base with category 4 changed to 'a push bike'",
+   "category_prompts": {
+    "1": "a photo of a dog",
+    "2": "a photo of a cat",
+    "3": "a photo of a car",
+    "4": "a photo of a push bike"
+   }
+  },
+  {
+   "id": "alt_dog",
+   "description": "base with category 1 changed to 'a puppy'",
+   "category_prompts": {
+    "1": "a photo of a puppy",
+    "2": "a photo of a cat",
+    "3": "a photo of a car",
+    "4": "a photo of a bicycle"
+   }
+  }
+ ]
+}

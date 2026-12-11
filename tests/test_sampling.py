@@ -41,3 +41,38 @@ def test_invalid_seed_and_empty():
         sample_image_ids(IDS, 5, seed=-1)
     with pytest.raises(ConfigError, match="empty"):
         sample_image_ids([], 1, seed=0)
+
+
+# ------------------------- COCO prompt/contrast builder ------------------------- #
+def test_coco_prompt_builder_isolates_each_contrast():
+    from ovd_calib.coco_prompts import build, with_article
+
+    coco = {"categories": [{"id": 1, "name": "person"}, {"id": 3, "name": "car"}, {"id": 62, "name": "tv"},
+                           {"id": 77, "name": "cell phone"}]}
+    spec = {"contrasts": [
+        {"category": "car", "alternate": "automobile", "relation": "synonym", "justification": "j"},
+        {"category": "tv", "alternate": "television", "relation": "synonym", "justification": "j"}]}
+    out = build(coco, spec)
+    sets = {s["id"]: s["category_prompts"] for s in out["prompts.json"]["prompt_sets"]}
+    assert sets["base"]["3"] == "a photo of a car" and sets["base"]["1"] == "a photo of a person"
+    assert sets["alt_car"]["3"] == "a photo of an automobile"
+    for sid, cid in (("alt_car", "3"), ("alt_tv", "62")):
+        assert [k for k in sets["base"] if sets["base"][k] != sets[sid][k]] == [cid]
+    assert with_article("an apple") == "an apple" and with_article("umbrella") == "an umbrella"
+    assert [c["contrast_id"] for c in out["contrasts.json"]["contrasts"]] == ["car__automobile", "tv__television"]
+
+
+@pytest.mark.parametrize("spec, msg", [
+    ({"contrasts": []}, "non-empty"),
+    ({"contrasts": [{"category": "dragon", "alternate": "x", "relation": "synonym", "justification": "j"}]},
+     "not a COCO category"),
+    ({"contrasts": [{"category": "car", "alternate": "x"}]}, "missing field"),
+    ({"contrasts": [{"category": "car", "alternate": "car", "relation": "synonym", "justification": "j"}]},
+     "identical|do not differ"),
+])
+def test_coco_prompt_builder_errors(spec, msg):
+    from ovd_calib.coco_prompts import build
+    from ovd_calib.errors import ValidationError
+
+    with pytest.raises(ValidationError, match=msg):
+        build({"categories": [{"id": 3, "name": "car"}]}, spec)

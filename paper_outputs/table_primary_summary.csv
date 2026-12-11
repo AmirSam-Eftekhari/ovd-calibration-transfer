@@ -1,0 +1,5 @@
+metric,comparisons,mean_difference,min_difference,max_difference,all_ci_below_zero
+adaptive_ece,10,-0.021172299999999998,-0.030135,-0.016674,True
+brier,10,-0.0020892000000000003,-0.005405,-0.000757,True
+ece_equal_width,10,-0.0242612,-0.03121,-0.020029,True
+nll,10,-0.0222455,-0.027365,-0.019177,True

@@ -143,6 +143,9 @@ def generate(n_images: int = 400, seed: int = 0) -> Dict[str, dict]:
           "images": images, "categories": [{"id": c, "name": n} for c, n in CATEGORIES],
           "annotations": annotations}
     dets = {"meta": {"detector": "synthetic-generator", "synthetic": True, "seed": seed,
+                     "inference_mode": "synthetic_generator",
+                     "category_order": sorted(c for c, _ in CATEGORIES),
+                     "prompt_texts": {p["id"]: dict(p["category_prompts"]) for p in prompt_sets},
                      "generator_params": {"base": BASE_PARAMS, "alternate_target_category": ALT_PARAMS},
                      "score_threshold": 0.0, "top_k_per_category": None, "cap_policy": "none",
                      "image_ids": [im["id"] for im in images],

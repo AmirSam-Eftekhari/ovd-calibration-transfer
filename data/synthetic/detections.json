@@ -3,6 +3,39 @@
   "detector": "synthetic-generator",
   "synthetic": true,
   "seed": 0,
+  "inference_mode": "synthetic_generator",
+  "category_order": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "prompt_texts": {
+   "base": {
+    "1": "a photo of a dog",
+    "2": "a photo of a cat",
+    "3": "a photo of a car",
+    "4": "a photo of a bicycle"
+   },
+   "alt_car": {
+    "1": "a photo of a dog",
+    "2": "a photo of a cat",
+    "3": "a photo of an automobile",
+    "4": "a photo of a bicycle"
+   },
+   "alt_bicycle": {
+    "1": "a photo of a dog",
+    "2": "a photo of a cat",
+    "3": "a photo of a car",
+    "4": "a photo of a push bike"
+   },
+   "alt_dog": {
+    "1": "a photo of a puppy",
+    "2": "a photo of a cat",
+    "3": "a photo of a car",
+    "4": "a photo of a bicycle"
+   }
+  },
   "generator_params": {
    "base": {
     "recall": 0.85,

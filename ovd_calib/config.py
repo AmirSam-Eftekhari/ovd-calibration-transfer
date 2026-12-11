@@ -58,6 +58,7 @@ class MatchingConfig:
 @dataclass
 class SplitConfig:
     calibration_fraction: float = 0.5
+    method: str = "random"
 
 
 @dataclass
@@ -81,6 +82,8 @@ class ExperimentModeConfig:
     # "prompt_sets": exploratory all-pairs transfer between whole prompt sets.
     mode: str = "contrasts"
     include_relations: List[str] = field(default_factory=lambda: ["synonym"])
+    # If set, the detections file must have been produced in exactly this inference mode.
+    inference_mode: Optional[str] = None
 
 
 @dataclass
@@ -167,10 +170,21 @@ def parse_config(raw: Dict[str, Any], config_path: Optional[str] = None) -> Expe
     if (not isinstance(x.include_relations, list) or not x.include_relations
             or any(r not in RELATIONS for r in x.include_relations)):
         raise ConfigError(f"experiment.include_relations must be a non-empty list from {list(RELATIONS)}")
+    from .provenance import KNOWN_MODES
+    if x.inference_mode is not None and x.inference_mode not in KNOWN_MODES:
+        raise ConfigError(f"experiment.inference_mode must be null or one of {list(KNOWN_MODES)}, "
+                          f"got {x.inference_mode!r}")
     _type_check(c.platt_min_slope, (int, float), "calibration.platt_min_slope")
     if not c.platt_min_slope > 0:
         raise ConfigError("calibration.platt_min_slope must be > 0")
     _type_check(cfg.split.calibration_fraction, (int, float), "split.calibration_fraction")
+    _type_check(cfg.split.method, str, "split.method")
+    if cfg.split.method not in ("random", "multilabel_stratified"):
+        raise ConfigError(
+            "split.method must be 'random' or 'multilabel_stratified'")
+    if cfg.split.method == "multilabel_stratified" and x.mode != "contrasts":
+        raise ConfigError(
+            "multilabel_stratified splitting currently requires experiment.mode='contrasts'")
     if not isinstance(c.methods, list):
         raise ConfigError("calibration.methods must be a list")
     for k in ("min_positives", "min_negatives"):

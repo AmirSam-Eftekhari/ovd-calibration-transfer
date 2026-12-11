@@ -1,0 +1,42 @@
+# Synthetic END-TO-END run of the independent_class_queries mode (MOCK raw logits/boxes
+# through the real inference code path; NOT OWLv2, NOT real data).
+seed: 20261203
+data:
+  ground_truth: ../data/synthetic_independent/ground_truth.json
+  prompts: ../data/synthetic_independent/prompts.json
+  detections: ../data/synthetic_independent/detections.json
+  contrasts: ../data/synthetic_independent/contrasts.json
+output_dir: ../results/synthetic_independent
+
+experiment:
+  mode: contrasts
+  include_relations: [synonym]
+  inference_mode: independent_class_queries   # refuse detections produced in any other mode
+
+matching:
+  iou_threshold: 0.5
+  duplicate_policy: negative     # many overlapping proposals per object: run `exclude` as a sensitivity check
+  min_score: 0.0
+  max_dets_per_image_category: null
+
+split:
+  calibration_fraction: 0.5
+
+calibration:
+  methods: [platt, isotonic]
+  granularity: global
+  min_positives: 20
+  min_negatives: 20
+  platt_target_smoothing: true
+  platt_min_slope: 0.001
+  on_insufficient: skip
+  include_pooled_others: true
+
+evaluation:
+  n_bins: 15
+  prompts: null
+
+bootstrap:
+  n_replicates: 300
+  confidence_level: 0.95
+  resample_calibration: true

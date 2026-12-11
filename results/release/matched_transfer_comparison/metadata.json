@@ -1,0 +1,150 @@
+{
+  "experiment": "matched lexical versus cross-category transfer",
+  "model": "google/owlv2-base-patch16-ensemble",
+  "dataset": "COCO val2017",
+  "inference_mode": "independent_class_queries",
+  "evaluation_population": "Eligible scored detections for each target category; base-prompt target test detections are shared by all conditions.",
+  "seed": 20261211,
+  "n_bootstrap": 10000,
+  "confidence_level": 0.95,
+  "bootstrap_unit": "image",
+  "paired_resampling": true,
+  "shared_calibration_resamples": true,
+  "shared_test_resamples": true,
+  "calibration_images": 2500,
+  "test_images": 2500,
+  "n_bins": 15,
+  "metrics": [
+    "brier",
+    "adaptive_ece",
+    "ece_equal_width",
+    "nll"
+  ],
+  "calibrator": "Platt",
+  "min_positives": 20,
+  "min_negatives": 20,
+  "target_smoothing": true,
+  "min_slope": 0.001,
+  "conditions": [
+    "lexical",
+    "cross1",
+    "cross2",
+    "oracle",
+    "uncalibrated"
+  ],
+  "comparisons": [
+    "cross1_minus_lexical",
+    "cross2_minus_lexical",
+    "cross1_minus_oracle",
+    "cross2_minus_oracle",
+    "lexical_minus_oracle",
+    "cross1_minus_uncalibrated",
+    "cross2_minus_uncalibrated",
+    "lexical_minus_uncalibrated",
+    "cross1_minus_cross2"
+  ],
+  "source_selection": "Selected cross-category sources carried over from the existing negative-control experiment; each source is evaluated separately.",
+  "targets": {
+    "car": {
+      "target_category_id": 3,
+      "canonical_prompt": "base",
+      "alternate_prompt": "alt_car__automobile",
+      "cross1_source": "book",
+      "cross1_source_id": 84,
+      "cross2_source": "dining_table",
+      "cross2_source_id": 67,
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "calibration_detections": {
+        "lexical": 49336,
+        "cross1": 36339,
+        "cross2": 18773,
+        "oracle": 40856
+      },
+      "test_detections": 35456,
+      "bootstrap_replicates": 10000,
+      "bootstrap_failures": 0
+    },
+    "motorcycle": {
+      "target_category_id": 4,
+      "canonical_prompt": "base",
+      "alternate_prompt": "alt_motorcycle__motorbike",
+      "cross1_source": "boat",
+      "cross1_source_id": 9,
+      "cross2_source": "wine_glass",
+      "cross2_source_id": 46,
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "calibration_detections": {
+        "lexical": 17614,
+        "cross1": 24511,
+        "cross2": 21487,
+        "oracle": 19553
+      },
+      "test_detections": 18008,
+      "bootstrap_replicates": 10000,
+      "bootstrap_failures": 0
+    },
+    "couch": {
+      "target_category_id": 63,
+      "canonical_prompt": "base",
+      "alternate_prompt": "alt_couch__sofa",
+      "cross1_source": "cup",
+      "cross1_source_id": 47,
+      "cross2_source": "bowl",
+      "cross2_source_id": 51,
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "calibration_detections": {
+        "lexical": 12543,
+        "cross1": 54202,
+        "cross2": 36926,
+        "oracle": 16790
+      },
+      "test_detections": 16017,
+      "bootstrap_replicates": 10000,
+      "bootstrap_failures": 0
+    },
+    "tv": {
+      "target_category_id": 72,
+      "canonical_prompt": "base",
+      "alternate_prompt": "alt_tv__television",
+      "cross1_source": "keyboard",
+      "cross1_source_id": 76,
+      "cross2_source": "traffic_light",
+      "cross2_source_id": 10,
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "calibration_detections": {
+        "lexical": 19767,
+        "cross1": 15354,
+        "cross2": 62541,
+        "oracle": 26949
+      },
+      "test_detections": 24698,
+      "bootstrap_replicates": 10000,
+      "bootstrap_failures": 0
+    },
+    "cell_phone": {
+      "target_category_id": 77,
+      "canonical_prompt": "base",
+      "alternate_prompt": "alt_cell_phone__mobile_phone",
+      "cross1_source": "spoon",
+      "cross1_source_id": 50,
+      "cross2_source": "fork",
+      "cross2_source_id": 48,
+      "calibration_images": 2500,
+      "test_images": 2500,
+      "calibration_detections": {
+        "lexical": 30203,
+        "cross1": 34690,
+        "cross2": 31950,
+        "oracle": 41041
+      },
+      "test_detections": 37015,
+      "bootstrap_replicates": 10000,
+      "bootstrap_failures": 0
+    }
+  },
+  "interpretation_warning": "Confidence intervals crossing zero do not establish equivalence. Brier and NLL combine calibration and resolution; ECE is binning-dependent. These are detection-level metrics, not standard COCO AP or localization-aware ECE."
+}

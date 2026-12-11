@@ -1,35 +1,50 @@
 """OWLv2 inference -> detections file (optional component).
 
-STATUS
-------
-* The inference *logic* (target sizes, query-label -> category mapping,
-  per-category caps, box bookkeeping, prompt-set consistency, image sampling,
-  path checks) is unit-tested with MOCKED processor/model objects
-  (``tests/test_inference_mocked.py``); no model is downloaded.
-* Real OWLv2 execution (``run_owlv2``) has NOT been run in the development
-  environment (no PyTorch/GPU/network). ``tests/test_inference_real.py`` is an
-  opt-in check that is skipped unless ``OVD_RUN_REAL_MODEL=1``.
+TWO INFERENCE MODES (explicit, recorded in ``meta.inference_mode``; never mixed
+within one detections file)
+---------------------------------------------------------------------------
+* ``independent_class_queries`` (recommended for the lexical calibration-transfer
+  experiment): every (image query, class) pair is its own candidate with
+  ``score = sigmoid(logit[q, c])`` and the query's box. No max over classes, so
+  changing the prompt of class A cannot change scores/boxes of class B. See
+  :mod:`ovd_calib.independent`. This is class-conditional PROPOSAL scoring, not
+  standard OWLv2 post-processed detection.
+* ``max_class_postprocess`` (original/backward-comparison mode): Hugging Face
+  ``post_process_object_detection``, which keeps only each box's highest-scoring
+  class. Cross-class competition makes class B's detections depend on class A's
+  prompt, which confounds a lexical-contrast experiment.
+
+STATUS OF TESTS
+---------------
+* The inference *logic* of both modes is unit-tested with MOCKED processor/model
+  objects (``tests/test_inference_mocked.py``, ``tests/test_independent.py``);
+  no model is downloaded.
+* Real OWLv2 execution (``run_owlv2``) is NOT exercised by the automated suite in
+  the development sandbox (no PyTorch/GPU/network there). It is covered only by
+  the opt-in ``tests/test_inference_real.py`` (``OVD_RUN_REAL_MODEL=1``). This
+  repository contains no evidence of a real-model run unless a real run's
+  detections file / manifest is added to it.
 
 BOX COORDINATES
 ---------------
 OWLv2 pads every image to a square (bottom/right) before inference, so raw
-``pred_boxes`` are normalised to the padded square. Following the official
-Hugging Face usage, we pass the ORIGINAL image size ``(height, width)`` as
-``target_sizes``; current transformers releases then rescale by
-``max(height, width)`` internally (padding-aware). Because older releases did
-not do this, ``run_owlv2`` calls :func:`verify_padding_aware_postprocess`
-before any inference and aborts if the installed post-processing is not
-padding-aware. Boxes are NOT clipped: a box extending past the image border is
-kept unchanged and counted; a box lying entirely outside the image (i.e. in
-the padding) or with non-positive width/height is dropped and counted. All
-counts are written to ``meta.filter_stats``.
+``pred_boxes`` are normalised to the padded square. Pixel boxes are obtained by
+scaling with ``max(height, width)``. In ``max_class_postprocess`` mode we pass the
+ORIGINAL ``(height, width)`` as ``target_sizes`` and rely on HF doing that
+scaling; ``run_owlv2`` first calls :func:`verify_padding_aware_postprocess` and
+aborts if the installed post-processing is not padding-aware. In
+``independent_class_queries`` mode we apply the same convention ourselves
+(:func:`ovd_calib.independent.scale_boxes_padded`) and ``run_owlv2`` also
+checks it against HF post-processing on constructed single-class tensors (not real-model outputs). Boxes are NOT clipped: a box extending
+past the image border is kept unchanged and counted; a box lying entirely
+outside the image (in the padding) or with non-positive width/height is dropped
+and counted. All counts are written to ``meta.filter_stats``.
 
-DETECTOR SEMANTICS
-------------------
-All category prompts of one prompt set are queried together, in ascending
-category-id order (identical order for every prompt set). HF post-processing
-assigns each box its highest-scoring query; label index ``k`` maps to the
-k-th category id. ``score_threshold`` (low, default 0.01) and the
+CLASS ORDER
+-----------
+All category prompts of one prompt set are queried together in ascending
+category-id order, identical for every prompt set; label/column ``k`` maps to the
+k-th category id. ``score_threshold`` (strict ``>``, like HF) and the
 per-image-per-category cap ``top_k_per_category`` (``None`` = no cap) are
 identical for all prompt sets.
 """
@@ -39,13 +54,29 @@ from __future__ import annotations
 import contextlib
 import json
 import math
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .contrasts import parse_contrasts
 from .errors import ConfigError, ValidationError
-from .io import load_ground_truth, load_json, load_prompt_sets
+from .independent import (INDEP_FILTER_KEYS, candidates_to_detections, independent_class_candidates,
+                          scale_boxes_padded, to_numpy)
+from .io import load_ground_truth, load_json, load_prompt_sets, sha256_file
 from .sampling import sample_image_ids
+from .sqlite_store import SQLiteDetectionStore
+
+MODE_INDEPENDENT = "independent_class_queries"
+MODE_MAX_CLASS = "max_class_postprocess"
+INFERENCE_MODES = (MODE_INDEPENDENT, MODE_MAX_CLASS)
+MODE_DESCRIPTIONS = {
+    MODE_INDEPENDENT: "class-conditional proposal scoring: score=sigmoid(logit[query,class]) for every class "
+                      "independently, query box shared across classes, no max over classes, no NMS; NOT "
+                      "standard OWLv2 post-processed detection",
+    MODE_MAX_CLASS: "Hugging Face post_process_object_detection: each box assigned to its highest-scoring "
+                    "class (cross-class competition)",
+}
 
 FILTER_KEYS = ("n_raw_boxes", "n_dropped_degenerate", "n_dropped_outside_image",
                "n_kept_partially_outside", "n_truncated_by_cap", "n_written")
@@ -148,8 +179,41 @@ def convert_results(
 
 
 # --------------------------------------------------------------------------- #
+# Independent-mode scaling check against the HF reference
+# --------------------------------------------------------------------------- #
+def verify_independent_matches_reference(post_process: Callable, make_outputs: Callable, tol: float = 1e-3) -> None:
+    """With ONE class, max over classes is the identity, so our independent boxes/scores
+    must equal HF post-processing. Aborts otherwise (guards our scaling convention)."""
+    import numpy as np
+
+    for (h, w), cxcywh, _expected in _GUARD_CASES:
+        outputs = make_outputs([[[1.5]]], [[list(cxcywh)]])
+        ref = post_process(outputs=outputs, threshold=0.0, target_sizes=[(h, w)])[0]
+        cands, _ = independent_class_candidates(outputs.logits, outputs.pred_boxes, (w, h), 0.0)
+        rb = to_numpy(ref["boxes"]).reshape(-1, 4)
+        rs = to_numpy(ref["scores"]).reshape(-1)
+        if len(cands) != len(rs) or not np.allclose(cands.xyxy, rb, atol=tol) or not np.allclose(cands.score, rs, atol=1e-5):
+            raise RuntimeError(
+                "independent_class_queries box/score conversion disagrees with HF post-processing for "
+                f"image (h={h}, w={w}): ours {cands.xyxy.tolist()} / {cands.score.tolist()}, "
+                f"HF {rb.tolist()} / {rs.tolist()}"
+            )
+
+
+# --------------------------------------------------------------------------- #
 # Driver (model-agnostic; mocks can be injected)
 # --------------------------------------------------------------------------- #
+def _check_contrast_coverage(contrasts, use: List[str]) -> None:
+    referenced = {c.canonical_prompt_set for c in contrasts} | {c.alternate_prompt_set for c in contrasts}
+    missing = sorted(referenced - set(use))
+    extra = sorted(set(use) - referenced)
+    if missing or extra:
+        raise ValidationError(
+            f"prompt sets to run do not match the contrast manifest: contrasts reference {sorted(referenced)}; "
+            f"missing from the run: {missing}; run but not referenced by any contrast: {extra}"
+        )
+
+
 def run_inference(
     ground_truth: str,
     prompts: str,
@@ -158,22 +222,32 @@ def run_inference(
     processor: Any,
     model: Any,
     *,
+    inference_mode: str,
     prompt_ids: Optional[List[str]] = None,
     score_threshold: float = 0.01,
     top_k_per_category: Optional[int] = 100,
+    class_chunk_size: Optional[int] = None,
     max_images: Optional[int] = None,
     seed: int = 0,
     device: str = "cpu",
+    contrasts: Optional[str] = None,
+    require_image_files: bool = True,
     image_loader: Optional[Callable[[Path], Any]] = None,
     inference_context: Callable[[], Any] = contextlib.nullcontext,
     model_name: str = "unknown",
     extra_meta: Optional[Dict] = None,
 ) -> Path:
+    if inference_mode not in INFERENCE_MODES:
+        raise ConfigError(f"inference_mode must be one of {list(INFERENCE_MODES)} (no default, to avoid "
+                          f"silently mixing modes), got {inference_mode!r}")
     if not (isinstance(score_threshold, (int, float)) and 0.0 <= score_threshold <= 1.0):
         raise ConfigError(f"score_threshold must be in [0, 1], got {score_threshold!r}")
     if top_k_per_category is not None and (isinstance(top_k_per_category, bool)
                                            or not isinstance(top_k_per_category, int) or top_k_per_category < 1):
         raise ConfigError(f"top_k_per_category must be a positive integer or None, got {top_k_per_category!r}")
+    if class_chunk_size is not None and (isinstance(class_chunk_size, bool)
+                                         or not isinstance(class_chunk_size, int) or class_chunk_size < 1):
+        raise ConfigError(f"class_chunk_size must be a positive integer or None, got {class_chunk_size!r}")
 
     gt = load_ground_truth(ground_truth)
     psets = load_prompt_sets(prompts, gt.categories)
@@ -183,64 +257,165 @@ def run_inference(
         raise ValidationError(f"unknown prompt set(s) {unknown}; defined: {list(psets)}")
     if len(set(use)) != len(use):
         raise ValidationError(f"duplicate prompt set ids requested: {use}")
+    contrast_meta = None
+    if contrasts is not None:
+        cs = parse_contrasts(load_json(contrasts), psets, gt.categories, source=str(contrasts))
+        _check_contrast_coverage(cs, use)
+        contrast_meta = {"path": str(contrasts), "sha256": sha256_file(contrasts),
+                         "contrast_ids": [c.contrast_id for c in cs]}
     raw_gt = load_json(ground_truth)
     file_names: Dict[int, Optional[str]] = {im["id"]: im.get("file_name") for im in raw_gt["images"]}
     image_ids = sample_image_ids(gt.image_ids, max_images, seed)
 
-    # Fail fast on every missing file before running any model call.
     image_dir_p = Path(image_dir)
-    if not image_dir_p.is_dir():
-        raise ValidationError(f"image directory not found: {image_dir_p}")
-    no_name = [i for i in image_ids if not file_names.get(i)]
-    missing = [str(image_dir_p / file_names[i]) for i in image_ids
-               if file_names.get(i) and not (image_dir_p / file_names[i]).is_file()]
-    if no_name or missing:
-        raise ValidationError(
-            f"{len(no_name)} sampled image(s) without file_name (e.g. {no_name[:5]}), "
-            f"{len(missing)} image file(s) not found (e.g. {missing[:5]})"
-        )
+    if require_image_files:
+        # Fail fast on every missing file before running any model call.
+        if not image_dir_p.is_dir():
+            raise ValidationError(f"image directory not found: {image_dir_p}")
+        no_name = [i for i in image_ids if not file_names.get(i)]
+        missing = [str(image_dir_p / file_names[i]) for i in image_ids
+                   if file_names.get(i) and not (image_dir_p / file_names[i]).is_file()]
+        if no_name or missing:
+            raise ValidationError(
+                f"{len(no_name)} sampled image(s) without file_name (e.g. {no_name[:5]}), "
+                f"{len(missing)} image file(s) not found (e.g. {missing[:5]})"
+            )
     if image_loader is None:
         from PIL import Image
 
         image_loader = lambda p: Image.open(p).convert("RGB")  # noqa: E731
 
     categories = sorted(gt.categories)
-    post_process = _post_process_fn(processor)
-    filter_stats = {p: dict.fromkeys(FILTER_KEYS, 0) for p in use}
-    detections: List[Dict] = []
-    with inference_context():
-        for iid in image_ids:
-            image = image_loader(image_dir_p / file_names[iid])
-            w, h = image.size
-            for pid in use:
-                texts = [psets[pid].category_prompts[c] for c in categories]
-                inputs = processor(text=[texts], images=image, return_tensors="pt")
-                if hasattr(inputs, "to"):
-                    inputs = inputs.to(device)
-                outputs = model(**inputs)
-                result = post_process(outputs=outputs, threshold=score_threshold, target_sizes=[(h, w)])[0]
-                dets, stats = convert_results(result, categories, (w, h), top_k_per_category)
-                for k, v in stats.items():
-                    filter_stats[pid][k] += v
-                detections += [{"image_id": iid, "prompt_id": pid, **d} for d in dets]
-
-    meta = {
-        "detector": model_name, "synthetic": False,
-        "score_threshold": float(score_threshold),
-        "cap_policy": "none" if top_k_per_category is None else "per_image_per_category",
-        "top_k_per_category": top_k_per_category,
-        "max_images": max_images, "sampling_seed": seed,
-        "target_size_convention": "original (height, width); padding-aware post-processing",
-        "query_order": "ascending category id, identical for every prompt set",
-        "category_order": categories,
-        "filter_stats": filter_stats,
-        "image_ids": image_ids, "prompt_ids": use,
-        **(extra_meta or {}),
-    }
+    post_process = _post_process_fn(processor) if inference_mode == MODE_MAX_CLASS else None
+    keys = INDEP_FILTER_KEYS if inference_mode == MODE_INDEPENDENT else FILTER_KEYS
+    filter_stats = {p: dict.fromkeys(keys, 0) for p in use}
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps({"meta": meta, "detections": detections}) + "\n", encoding="utf-8")
-    return out_path
+
+    sqlite_mode = out_path.suffix.lower() == ".sqlite"
+    temp_path = out_path.with_name(out_path.name + ".partial")
+    store = None
+
+    def cleanup_temp_files():
+        for candidate in (
+            temp_path,
+            Path(str(temp_path) + "-wal"),
+            Path(str(temp_path) + "-shm"),
+        ):
+            try:
+                candidate.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    if sqlite_mode:
+        cleanup_temp_files()
+
+    try:
+        if sqlite_mode:
+            store = SQLiteDetectionStore(temp_path, overwrite=True)
+            detections = None
+        else:
+            detections: List[Dict] = []
+
+        with inference_context():
+            for iid in image_ids:
+                image = image_loader(image_dir_p / file_names[iid])
+                w, h = image.size
+
+                for pid in use:
+                    texts = [psets[pid].category_prompts[c] for c in categories]
+                    inputs = processor(text=[texts], images=image, return_tensors="pt")
+
+                    if hasattr(inputs, "to"):
+                        inputs = inputs.to(device)
+
+                    outputs = model(**inputs)
+
+                    if inference_mode == MODE_INDEPENDENT:
+                        cands, stats = independent_class_candidates(
+                            outputs.logits,
+                            outputs.pred_boxes,
+                            (w, h),
+                            score_threshold,
+                            top_k_per_category,
+                            class_chunk_size,
+                        )
+                        dets = candidates_to_detections(cands, categories, iid, pid)
+
+                    else:
+                        result = post_process(
+                            outputs=outputs,
+                            threshold=score_threshold,
+                            target_sizes=[(h, w)],
+                        )[0]
+                        raw_dets, stats = convert_results(
+                            result, categories, (w, h), top_k_per_category
+                        )
+                        dets = [
+                            {"image_id": iid, "prompt_id": pid, **d}
+                            for d in raw_dets
+                        ]
+
+                    for k, v in stats.items():
+                        filter_stats[pid][k] += v
+
+                    if sqlite_mode:
+                        store.add_batch(dets)
+                    else:
+                        detections.extend(dets)
+
+        meta = {
+            "detector": model_name,
+            "synthetic": False,
+            "inference_mode": inference_mode,
+            "inference_mode_description": MODE_DESCRIPTIONS[inference_mode],
+            "score_threshold": float(score_threshold),
+            "score_threshold_rule": "keep score > threshold (strict, as in HF post-processing)",
+            "cap_policy": "none" if top_k_per_category is None else "per_image_per_category",
+            "top_k_per_category": top_k_per_category,
+            "class_chunk_size": class_chunk_size,
+            "max_images": max_images,
+            "sampling_seed": seed,
+            "target_size_convention": (
+                "independent: own padding-aware scaling by max(height, width) (checked against HF)"
+                if inference_mode == MODE_INDEPENDENT
+                else "original (height, width); padding-aware HF post-processing"
+            ),
+            "query_order": "ascending category id, identical for every prompt set",
+            "category_order": categories,
+            "prompt_texts": {
+                p: {str(c): psets[p].category_prompts[c] for c in categories}
+                for p in use
+            },
+            "contrast_manifest": contrast_meta,
+            "filter_stats": filter_stats,
+            "image_ids": image_ids,
+            "prompt_ids": use,
+            **(extra_meta or {}),
+        }
+
+        if sqlite_mode:
+            store.set_meta(meta)
+            store.close()
+            store = None
+            os.replace(temp_path, out_path)
+        else:
+            out_path.write_text(
+                json.dumps({"meta": meta, "detections": detections}) + "\n",
+                encoding="utf-8",
+            )
+
+        return out_path
+
+    except Exception:
+        if store is not None:
+            store.close()
+            store = None
+
+        if sqlite_mode:
+            cleanup_temp_files()
+
+        raise
 
 
 def run_owlv2(
@@ -248,16 +423,26 @@ def run_owlv2(
     prompts: str,
     image_dir: str,
     out_path: str,
+    *,
+    inference_mode: str,
     model_name: str = "google/owlv2-base-patch16-ensemble",
     prompt_ids: Optional[List[str]] = None,
     score_threshold: float = 0.01,
     top_k_per_category: Optional[int] = 100,
+    class_chunk_size: Optional[int] = None,
     max_images: Optional[int] = None,
     device: Optional[str] = None,
     seed: int = 0,
+    contrasts: Optional[str] = None,
 ) -> Path:
-    """Real OWLv2 run (UNTESTED in development; see module docstring)."""
+    """Real OWLv2 run (not exercised by the automated suite; see module docstring)."""
+    if inference_mode not in INFERENCE_MODES:
+        raise ConfigError(f"inference_mode must be one of {list(INFERENCE_MODES)}, got {inference_mode!r}")
     try:
+        import platform
+        import sys
+
+        import numpy
         import torch
         import transformers
         from transformers import Owlv2ForObjectDetection, Owlv2Processor
@@ -275,12 +460,23 @@ def run_owlv2(
     def make_outputs(logits, pred_boxes):
         return SimpleNamespace(logits=torch.tensor(logits), pred_boxes=torch.tensor(pred_boxes))
 
-    verify_padding_aware_postprocess(_post_process_fn(processor), make_outputs)
+    # Both modes verify HF's padding-aware convention; independent mode additionally
+    # verifies that our own scaling reproduces it.
+    hf_pp = _post_process_fn(processor)
+    verify_padding_aware_postprocess(hf_pp, make_outputs)
+    if inference_mode == MODE_INDEPENDENT:
+        verify_independent_matches_reference(hf_pp, make_outputs)
     return run_inference(
         ground_truth, prompts, image_dir, out_path, processor, model,
-        prompt_ids=prompt_ids, score_threshold=score_threshold, top_k_per_category=top_k_per_category,
-        max_images=max_images, seed=seed, device=device, inference_context=torch.inference_mode,
+        inference_mode=inference_mode, prompt_ids=prompt_ids, score_threshold=score_threshold,
+        top_k_per_category=top_k_per_category, class_chunk_size=class_chunk_size, max_images=max_images,
+        seed=seed, device=device, contrasts=contrasts, inference_context=torch.inference_mode,
         model_name=model_name,
-        extra_meta={"transformers_version": transformers.__version__, "torch_version": torch.__version__,
-                    "device": device},
+        extra_meta={
+            "model_name": model_name, "model_class": type(model).__name__,
+            "processor_name": model_name, "processor_class": type(processor).__name__,
+            "transformers_version": transformers.__version__, "torch_version": torch.__version__,
+            "cuda_version": getattr(torch.version, "cuda", None), "numpy_version": numpy.__version__,
+            "python_version": sys.version.split()[0], "platform": platform.platform(), "device": device,
+        },
     )

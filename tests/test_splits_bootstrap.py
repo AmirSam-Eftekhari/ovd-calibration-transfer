@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
+import pandas as pd
 
+from ovd_calib.splits import split_images
 from ovd_calib.bootstrap import ClusterIndex, percentile_ci, resample_positions
 from ovd_calib.errors import ConfigError, LeakageError, ValidationError
 from ovd_calib.splits import assert_disjoint, split_images
@@ -75,3 +77,63 @@ def test_cluster_bootstrap_wider_than_naive_for_correlated_data():
         cl.append(vals[ci_idx.gather(resample_positions(rng, n_img))].mean())
         naive.append(vals[rng.integers(0, vals.size, vals.size)].mean())
     assert np.std(cl) > 3 * np.std(naive)
+
+
+def test_multilabel_stratified_split_preserves_label_prevalence():
+    rng = np.random.default_rng(42)
+    image_ids = np.arange(1, 1001)
+
+    categories = [3, 4, 63, 72, 77]
+    probabilities = [0.107, 0.032, 0.039, 0.041, 0.043]
+
+    rows = []
+    for image_id in image_ids:
+        for category_id, probability in zip(categories, probabilities):
+            if rng.random() < probability:
+                rows.append({
+                    "image_id": image_id,
+                    "category_id": category_id,
+                    "iscrowd": 0,
+                })
+
+    annotations = pd.DataFrame(rows)
+
+    split1 = split_images(
+        image_ids,
+        0.5,
+        seed=20261203,
+        method="multilabel_stratified",
+        annotations=annotations,
+        stratify_categories=categories,
+    )
+
+    split2 = split_images(
+        image_ids,
+        0.5,
+        seed=20261203,
+        method="multilabel_stratified",
+        annotations=annotations,
+        stratify_categories=categories,
+    )
+
+    np.testing.assert_array_equal(split1.calibration, split2.calibration)
+    np.testing.assert_array_equal(split1.test, split2.test)
+
+    assert len(split1.calibration) == 500
+    assert len(split1.test) == 500
+
+    for category_id in categories:
+        positive_images = set(
+            annotations.loc[
+                (annotations.category_id == category_id)
+                & (annotations.iscrowd == 0),
+                "image_id",
+            ]
+        )
+
+        total_rate = len(positive_images) / len(image_ids)
+        cal_rate = len(positive_images & set(split1.calibration)) / 500
+        test_rate = len(positive_images & set(split1.test)) / 500
+
+        assert abs(cal_rate - total_rate) < 0.025
+        assert abs(test_rate - total_rate) < 0.025
