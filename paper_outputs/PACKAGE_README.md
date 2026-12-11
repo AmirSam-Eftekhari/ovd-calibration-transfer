@@ -52,3 +52,10 @@ The findings are limited to the evaluated checkpoint, dataset, target
 categories, prompt pairs, source categories, and inference protocol.
 They should not be generalized to arbitrary prompts, detectors, or
 standard post-processed object-detection pipelines.
+
+## Statistical interpretation caveat
+
+The ten-contrast family was selected after inspection of the results
+and was not prespecified. Accordingly, the analysis is exploratory,
+not confirmatory. The nominal Bonferroni adjustment does not remove
+selection bias arising from this post hoc family definition.

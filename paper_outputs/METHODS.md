@@ -94,10 +94,14 @@ and all conditions are evaluated on the same resampled test-image positions.
 This shared resampling preserves pairing across conditions. No bootstrap
 replicates failed.
 
-The primary adaptive-ECE comparison reports Bonferroni-adjusted
-99.5% percentile intervals for the ten cross-category-minus-lexical
-contrasts, corresponding to a 95% family-wise confidence level across
-those ten comparisons. Positive differences mean higher adaptive ECE
+For the ten cross-category-minus-lexical adaptive-ECE contrasts, we report
+99.5% percentile intervals. This is the per-contrast confidence level
+corresponding to a nominal 95% Bonferroni family-wise confidence level
+for a prespecified family of ten contrasts. However, this family was
+selected after inspection of the results and was not prespecified.
+The analysis is therefore exploratory, not confirmatory; the nominal
+Bonferroni adjustment does not eliminate selection bias from post hoc
+family definition. Positive differences mean higher adaptive ECE
 for cross-category transfer and therefore favor lexical transfer on
 this metric. Intervals containing zero are inconclusive and do not
 establish equivalence.

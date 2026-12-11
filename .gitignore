@@ -39,3 +39,23 @@ results/*
 !results/synthetic/
 
 !results/release/
+
+# Private audit snapshots and local-only benchmark configs
+/claude_audit_staging_final_20261211/
+/configs/benchmark_json.yaml
+/configs/benchmark_json_repeat.yaml
+/configs/benchmark_sqlite.yaml
+/configs/benchmark_sqlite_repeat.yaml
+/check_primary_intervals.py
+
+# Large bootstrap-level intermediate outputs
+/results/release/**/bootstrap_replicates.csv
+/results/release/**/bootstrap_gap_replicates.csv
+/results/release/**/car_bootstrap_prevalence.csv
+/results/release/**/cell_phone_bootstrap_prevalence.csv
+/results/release/**/couch_bootstrap_prevalence.csv
+/results/release/**/motorcycle_bootstrap_prevalence.csv
+/results/release/**/tv_bootstrap_prevalence.csv
+
+# Temporary inspection exports
+/results/release/**/*_inspection.csv

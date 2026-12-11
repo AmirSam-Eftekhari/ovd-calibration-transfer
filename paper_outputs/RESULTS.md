@@ -24,8 +24,13 @@ transfer and therefore favor lexical transfer on this metric.
 
 The analysis contains ten target/source contrasts: two cross-category
 sources for each of five target categories. It uses 10,000 paired
-image-cluster bootstrap replicates with calibration refitting. The
-primary intervals are Bonferroni-adjusted 99.5% percentile intervals.
+image-cluster bootstrap replicates with calibration refitting. The primary intervals are 99.5% percentile intervals, corresponding to
+the per-contrast level in a nominal 95% Bonferroni procedure for ten
+comparisons.
+Because the ten-contrast family was selected after inspecting the results,
+the analysis is exploratory rather than confirmatory. The nominal Bonferroni
+adjustment does not eliminate potential selection bias from this post hoc
+family definition.
 
 Four of the ten contrasts have intervals entirely above zero:
 - car, book;

@@ -68,3 +68,10 @@ The study covers five COCO categories and one OWLv2 checkpoint under a specific 
 ## Reproducibility
 
 Compact result tables, metadata, and selected analysis outputs are provided under results/release/. Raw COCO data, SQLite databases, and large intermediate detection files are not included.
+
+## Statistical interpretation caveat
+
+The ten-contrast family was selected after inspection of the results
+and was not prespecified. Accordingly, the analysis is exploratory,
+not confirmatory. The nominal Bonferroni adjustment does not remove
+selection bias arising from this post hoc family definition.
